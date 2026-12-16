@@ -1,5 +1,5 @@
-const version = 'sl-eventhub-staging-0.2.0';
-const shell = ['./','./index.html','./style.css','./app.js','./qr.js','./engine.js','./manifest.webmanifest','./icon.svg','./legasi-akhir-2027.webp'];
+const version = 'sl-eventhub-staging-0.2.1';
+const shell = ['./','./index.html','./style.css?v=0.2.1','./app.js?v=0.2.1','./qr.js?v=0.2.1','./engine.js?v=0.2.1','./manifest.webmanifest?v=0.2.1','./icon.svg','./legasi-akhir-2027.webp'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)));
 });

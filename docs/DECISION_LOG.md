@@ -13,6 +13,6 @@
 | DEC-009 | Cache shell sahaja dan workflow Pages terikat branch development | Asingkan API/data daripada PWA dan hentikan deploy jika ujian gagal |
 | DEC-010 | Satu daftar utama bagi setiap akaun dan program | Diperluas dengan tanggungan melalui DEC-013 |
 | DEC-011 | Satu set sumber bernama rasmi dan Pages pada URL sedia ada | Kekalkan semua ID, mod simulasi dalaman, sejarah Git dan rollback |
-| DEC-012 | 3D Clay Premium berdasarkan poster rasmi dengan shell PWA 0.2.0 | Paparan program dan tema dikongsi semua portal |
+| DEC-012 | 3D Clay Premium berdasarkan poster rasmi dengan shell PWA dengan versi aset shell | Paparan program dan tema dikongsi semua portal |
 | DEC-013 | Google atau OTP untuk peserta, pendaftaran tanggungan di bawah pemilik yang sama | Akaun berasaskan identiti e-mel disahkan dan tindakan tertakluk kepada pemilikan |
 | DEC-014 | Admin Google sahaja dengan e-mel yang dibenarkan dan pin subjek | Sesi admin 30 minit, sesi peserta 60 minit dan audit permintaan admin |

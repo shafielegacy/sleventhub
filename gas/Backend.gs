@@ -131,7 +131,8 @@ function verifyOtp_(auth, config, input, now) {
 }
 
 function dispatch_(state, config, token, input, claims, now) {
-  const auth = state.auth ||= {sessions:{},otp:{},sent:[]};
+  if (!state.auth) state.auth = {sessions:{},otp:{},sent:[]};
+  const auth = state.auth;
   for (const key of Object.keys(auth.sessions)) {
     if (auth.sessions[key].expires <= now) delete auth.sessions[key];
   }
