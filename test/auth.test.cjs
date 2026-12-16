@@ -17,20 +17,26 @@ function fixture() {
   const email = 'shafielegacykelasmengaji@gmail.com';
   const claims = {email,sub:config.adminSub};
   const at = 1_800_000_000_000;
+  const cache = new Map();
+  const store = {
+    get:key => cache.has(key) ? JSON.parse(cache.get(key)) : null,
+    put:(key,value) => { cache.set(key,JSON.stringify(value)); },
+    remove:key => { cache.delete(key); }
+  };
   function call(input,{token,google=null,offset=0} = {}) {
-    return context.dispatch_(state,config,token,input,google,at + offset);
+    return context.dispatch_(state,config,token,input,google,at + offset,store);
   }
-  return {state,email,claims,call};
+  return {state,email,claims,call,cache,context};
 }
 
 test('OTP cooldown, expiry, limits, one-time verification and account linking', () => {
-  const {email,claims,call,state} = fixture();
+  const {email,claims,call,state,cache} = fixture();
   const request = {action:'requestOtp',portal:'participant',email};
   const verify = {action:'verifyOtp',portal:'participant',email};
   const first = call(request);
   assert.match(first.mail.code,/^\d{6}$/);
   assert.ok(call(request,{offset:59999}).error);
-  const entry = Object.values(state.auth.otp)[0];
+  const entry = JSON.parse([...cache].find(([key]) => key.startsWith('otp:') && key !== 'otp:sent')[1]);
   assert.equal(entry.digest.length,64);
   assert.ok(!Object.hasOwn(entry,'code'));
   assert.ok(call({...verify,code:first.mail.code},{offset:300000}).error);
@@ -82,4 +88,25 @@ test('dependants remain scoped to the participant; OTP never grants staff or adm
   assert.ok(call({action:'checkIn',program,qr:'a'.repeat(24)},{token:first}).error);
   call({action:'logout'},{token:first});
   assert.ok(call({action:'dashboard'},{token:first}).sessionExpired);
+});
+
+test('sessions and OTP stay out of the snapshot; a participant dashboard does not change it', () => {
+  const {email,call,state} = fixture();
+  state.auth = {sessions:{},otp:{},sent:[]};
+  const code = call({action:'requestOtp',portal:'participant',email}).mail.code;
+  const {token} = call({action:'verifyOtp',portal:'participant',email,code}).result;
+  assert.ok(!Object.hasOwn(state,'auth'));
+  const before = JSON.stringify(state);
+  call({action:'dashboard'},{token,offset:1});
+  assert.equal(JSON.stringify(state),before);
+});
+
+test('audit is moved to the Audit tab and the snapshot keeps only the latest entries', () => {
+  const {context,state} = fixture();
+  for (let n = 0; n < 120; n++) state.audit.push({time:'t' + n,actor:'a',event:'adminRequest',program:'=HYPERLINK(1)',record:'dashboard'});
+  const rows = context.takeAudit_(state,100);
+  assert.equal(rows.length,20);
+  assert.deepEqual([...rows[0]],['t100','a','adminRequest',"'=HYPERLINK(1)",'dashboard']);
+  assert.equal(state.audit.length,50);
+  assert.equal(state.audit.at(-1).time,'t119');
 });

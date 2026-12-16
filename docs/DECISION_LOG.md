@@ -17,3 +17,5 @@
 | DEC-013 | Google atau OTP untuk peserta, pendaftaran tanggungan di bawah pemilik yang sama | Akaun berasaskan identiti e-mel disahkan dan tindakan tertakluk kepada pemilikan |
 | DEC-014 | Admin Google sahaja dengan e-mel yang dibenarkan dan pin subjek | Sesi admin 30 minit, sesi peserta 60 minit dan audit permintaan admin |
 | DEC-015 | Pages memerlukan login rasmi dengan backend bersambung | Buang akaun demo dan kekalkan simulasi bayaran sehingga kelulusan bank |
+| DEC-016 | Sesi dan OTP dalam CacheService, audit penuh dalam tab `Audit`, snapshot simpan 50 audit terkini | Bacaan tidak menulis semula Sheet dan audit tidak memenuhkan had 200,000 aksara |
+| DEC-017 | Senarai peserta dan CSV untuk admin dan urusetia program | Urusetia perlu senarai kehadiran; pemilik dan kod QR tidak didedahkan |

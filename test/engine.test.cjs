@@ -75,3 +75,18 @@ test('ticket matrix has the expected size and accepts only staging ticket identi
   assert.deepEqual(qr[0].slice(0,8),[true,true,true,true,true,true,true,false]);
   assert.throws(() => ticketMatrix('https://example.test'),/tidak sah/);
 });
+test('roster is limited to staff of the program and hides owners and tickets', () => {
+  const {call} = setup();
+  const {registration} = call(participant,'register',{name:'Peserta Ujian'});
+  call(participant,'register',{name:'Anak Ujian',dependant:'b'.repeat(24)});
+  call(participant,'simulate',{id:registration.id,outcome:'success'});
+  assert.throws(() => call(other,'roster'),/urusetia/);
+  assert.throws(() => call(participant,'roster'),/urusetia/);
+  call(admin,'setStaff',{subject:other.sub,grant:true});
+  const rows = call(other,'roster').registrations;
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows.map(row => row.dependant),[false,true]);
+  assert.match(rows[0].receipt,/^SIM-R-/);
+  assert.ok(rows.every(row => !('owner' in row) && !('qr' in row)));
+  assert.equal(call(admin,'roster').registrations.length,2);
+});
