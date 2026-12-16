@@ -126,3 +126,8 @@ dialog[open] {animation:pop .35s cubic-bezier(.18,.82,.27,1.15) both;}
   dialog[open] {animation:none;}
   #feedback {display:none!important;}
 }
+.roster{overflow-x:auto;margin:12px 0}
+.roster table{border-collapse:collapse;width:100%;font-size:.9rem}
+.roster th,.roster td{padding:6px 8px;border-bottom:1px solid #ded0ac;text-align:left;white-space:nowrap}
+dialog:has(.roster){width:min(96vw,900px)}
+@media print{.roster{overflow:visible}dialog[open]:has(.roster) button{display:none}}

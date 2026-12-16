@@ -89,6 +89,12 @@ const EventHub = (() => {
       audit(result.simulatedAt ? 'mockSuccess' : 'mockFailure',program,row.id);
       return {changed:true, registration:summary(row)};
     }
+    if (action === 'roster') {
+      if (!allowed(state,actor,program)) reject('Akses urusetia program diperlukan.');
+      return {registrations:state.registrations.filter(row => row.program === program)
+        .map(({id, name, fee, dependant, simulatedAt, receipt, attendedAt, certificate}) =>
+          ({id, name, fee, dependant:Boolean(dependant), simulatedAt, receipt, attendedAt, certificate}))};
+    }
     if (action === 'checkIn') {
       if (!allowed(state,actor,program)) reject('Akses urusetia program diperlukan.');
       const row = find(state.registrations, item => item.program === program && item.qr && item.qr === input.qr);

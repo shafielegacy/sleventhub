@@ -184,6 +184,65 @@ function showDocument(title, event, row, fields, qr) {
   }
   modal.showModal();
 }
+const rosterColumns = [['Bil',(row,n) => n + 1],['Nama',row => row.name],['Jenis',row => row.dependant ? 'Tanggungan' : 'Utama'],
+  ['Yuran',row => money(row.fee)],['Bayaran',row => row.simulatedAt ? 'Simulasi berjaya' : 'Menunggu'],
+  ['Resit',row => row.receipt || ''],['Hadir',row => row.attendedAt || ''],['Sijil',row => row.certificate || ''],['ID',row => row.id]];
+function csvCell(value) {
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"','""') + '"' : text;
+}
+function downloadRoster(event, rows) {
+  const lines = [rosterColumns.map(([title]) => title), ...rows.map((row,n) => rosterColumns.map(([,value]) => value(row,n)))];
+  const blob = new Blob(['\ufeff' + lines.map(line => line.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const link = node('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'SIM-peserta-' + event.id + '-' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+}
+async function showRoster(event) {
+  if (busy) return;
+  const session = generation;
+  busy = true;
+  loading('Memuatkan senarai peserta…');
+  try {
+    const {registrations:rows} = await api({action:'roster',program:event.id});
+    if (session !== generation) return;
+    announce('');
+    armIdleTimer();
+    const body = get('#document-body');
+    const heading = node('h2','Senarai peserta');
+    heading.id = 'document-title';
+    const paid = rows.filter(row => row.simulatedAt).length;
+    const attended = rows.filter(row => row.attendedAt).length;
+    body.replaceChildren(node('p','SL EVENTHUB · DATA SIMULASI','tag'),heading,
+      node('p',event.name + ' · ' + event.date),
+      node('p','Jumlah ' + rows.length + ' · Bayaran simulasi ' + paid + ' · Hadir ' + attended,'muted'));
+    if (!rows.length) body.append(node('p','Belum ada pendaftaran.'));
+    else {
+      const wrap = node('div',undefined,'roster');
+      const table = node('table');
+      const head = node('tr');
+      for (const [title] of rosterColumns.slice(0,-1)) head.append(node('th',title));
+      table.append(head);
+      rows.forEach((row,n) => {
+        const line = node('tr');
+        for (const [,value] of rosterColumns.slice(0,-1)) line.append(node('td',String(value(row,n))));
+        table.append(line);
+      });
+      wrap.append(table);
+      body.append(wrap,button('Muat turun CSV',() => downloadRoster(event,rows),'soft'));
+    }
+    modal.showModal();
+  } catch (error) {
+    if (session === generation) showFeedback(error.message,true);
+  } finally {
+    busy = false;
+  }
+}
 function participantView(list) {
   for (const event of dashboard.programs) {
     const rows = dashboard.registrations.filter(item => item.program === event.id);
@@ -261,6 +320,7 @@ function staffView(list) {
       actions.append(button('Imbas QR',() => { if (!stream) scan(box,video,check); }),
         button('Henti kamera',() => { stopCamera(); video.hidden = true; },'soft'));
     }
+    actions.append(button('Senarai peserta',() => showRoster(event),'soft'));
     box.append(form([['qr','Kod tiket 24 aksara','text']],'Check-in', values => check(values.qr)),actions,video);
     list.append(box);
   }
@@ -274,7 +334,8 @@ function adminView(list) {
   for (const event of dashboard.programs) {
     const box = card(event.name,event.date + ' · ' + money(event.fee));
     box.append(button(event.open ? 'Tutup pendaftaran' : 'Buka pendaftaran', () =>
-      run({action:'setOpen',program:event.id,open:!event.open},'Status pendaftaran dikemas kini.')));
+      run({action:'setOpen',program:event.id,open:!event.open},'Status pendaftaran dikemas kini.')),
+      button('Senarai peserta',() => showRoster(event),'soft'));
     const accessFields = [['subject','ID akaun urusetia','text','']];
     for (const grant of [true,false]) {
       box.append(form(accessFields,grant ? 'Berikan akses' : 'Tarik akses', values =>
