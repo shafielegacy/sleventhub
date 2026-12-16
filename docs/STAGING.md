@@ -9,3 +9,10 @@
 7. Dalam insiden staging, hentikan web deployment atau workflow mengikut komponen yang terjejas. Simpan snapshot untuk diagnosis secara peribadi.
 
 Ketiadaan konfigurasi backend menyediakan demo memori yang jelas berlabel. Konfigurasi separa menghentikan workflow. Google Sheets ialah stor data staging bersepadu. Drive menyimpan sumber projek. Portal menghasilkan eResit/eSijil cetak HTML yang boleh disimpan sebagai PDF oleh pengguna.
+
+## Keputusan pengesahan demo awal
+
+- GitHub Pages development memaparkan label DEMO STAGING dan aliran hanya dalam memori.
+- Chrome, 16 Disember 2026. Pendaftaran sintetik, mock gagal dan berjaya, eResit RM70, tiket QR, check-in melalui kod, penolakan check-in berulang, eSijil dan jejak audit Master Admin disahkan.
+- Enam ujian domain lulus. Decoder ZXing berasingan membaca QR ujian dan memadankan token. Imbasan menggunakan kamera peranti sebenar masih dalam skop UAT.
+- Google Sign-In dan mutasi Sheets menggunakan akaun ujian ialah pengesahan berasingan untuk staging tersambung.
