@@ -14,4 +14,4 @@ Satu platform untuk mengurus beberapa program Syafie Legacy dari pendaftaran hin
 
 Master Admin mengurus ketersediaan program dan akses urusetia. Urusetia menyemak masuk peserta bagi program yang dibenarkan. Peserta mengurus pendaftaran dan dokumen sendiri.
 
-Butiran venue, kapasiti, jadual, format dokumen rasmi dan polisi pembatalan menunggu owner. Pilot menggunakan satu pendaftaran bagi setiap akaun bagi setiap program.
+Venue dan jadual berpandukan poster rasmi. Kapasiti, format dokumen rasmi dan polisi pembatalan menunggu owner. Akaun peserta menyokong pendaftaran sendiri dan tanggungan.

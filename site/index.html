@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#123d31">
 <meta name="referrer" content="no-referrer">
-<title>SL EventHub · Staging</title>
+<title>SL EventHub · Syafie Legacy</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 <script src="engine.js" defer></script>
@@ -14,19 +14,30 @@
 </head>
 <body>
 <header class="shell masthead">
-  <a class="brand" href="./">SL <span>EventHub</span></a>
-  <span id="environment" class="tag">STAGING · SIMULASI</span>
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">SL</span> EventHub</a>
+  <span id="environment" class="tag">MOD SIMULASI</span>
 </header>
 <main class="shell">
   <section class="hero">
     <div class="hero-text">
       <p class="eyebrow">SYAFIE LEGACY</p>
       <h1>Legasi Akhir<br><em>2027</em></h1>
-      <p class="details"><span>23 Januari 2027</span><span>RM70</span></p>
+      <p class="hero-lead">Program pembinaan jati diri Generasi Sunnah</p>
+      <ul class="event-facts">
+        <li><strong>23 Januari 2027</strong><span>Sabtu · 9 pagi – 4 petang</span></li>
+        <li><strong>Masjid At-Taqwa</strong><span>Kg. Paya Lebar, Masjid Tanah</span></li>
+        <li><strong>RM70 seorang</strong><span>Umur 10 tahun ke atas</span></li>
+      </ul>
+      <a class="hero-link" href="#portal">Buka portal program <span aria-hidden="true">↓</span></a>
     </div>
-    <div class="sculpture" aria-hidden="true"><div class="emblem">SL</div><div class="base"></div></div>
+    <figure class="poster">
+      <a href="legasi-akhir-2027.webp" target="_blank" rel="noopener">
+        <img src="legasi-akhir-2027.webp" width="1600" height="901" alt="Poster Legasi Akhir 2027. Buka untuk melihat tentatif penuh.">
+      </a>
+      <figcaption>Memanah · Amali solat dan wuduk · Pengurusan jenazah</figcaption>
+    </figure>
   </section>
-  <section class="workspace">
+  <section class="workspace" id="portal">
     <div class="section-head">
       <h2>Portal program</h2>
       <div id="identity"></div>
@@ -37,13 +48,21 @@
       <button type="button" data-portal="admin">Master Admin</button>
     </nav>
     <p id="status" role="status" data-kind="info"></p>
-    <div id="content"></div>
+    <div id="content" aria-busy="true">
+      <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
   </section>
 </main>
 <footer class="shell">SL EventHub <span>·</span> Syafie Legacy</footer>
-<dialog id="document">
+<dialog id="document" aria-labelledby="document-title">
   <div id="document-body"></div>
   <div class="actions"><button id="print" type="button">Cetak / Simpan PDF</button><button id="close" type="button" class="soft">Tutup</button></div>
+</dialog>
+<dialog id="feedback" aria-labelledby="feedback-title" aria-describedby="feedback-message">
+  <span class="feedback-mark" aria-hidden="true"></span>
+  <h2 id="feedback-title"></h2>
+  <p id="feedback-message"></p>
+  <button id="feedback-close" type="button">Tutup</button>
 </dialog>
 </body>
 </html>

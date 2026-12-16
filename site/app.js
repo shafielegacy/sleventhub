@@ -5,6 +5,9 @@ const content = get('#content');
 const status = get('#status');
 const portals = get('#portals');
 const modal = get('#document');
+const feedback = get('#feedback');
+const countFormat = new Intl.NumberFormat('ms-MY');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const participant = {sub:'demo-participant',admin:false};
 const demoAccounts = {
   participant, staff:{sub:'demo-staff',admin:false}, admin:{sub:'demo-admin',admin:true}
@@ -13,6 +16,7 @@ let demo = EventHub.initial();
 demo.staff.push({subject:'demo-staff',program:'legasi-akhir-2027'});
 let config, credential, actor, active = 'participant', dashboard, busy = false, stream;
 let generation = 0;
+let idleTimer, idleMs, loginPortal = 'participant';
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -23,6 +27,59 @@ function node(tag, text, className) {
 function announce(text, error=false) {
   status.textContent = text;
   status.dataset.kind = error ? 'error' : 'info';
+}
+function loading(message, skeleton = false) {
+  const indicator = node('span', undefined, 'spinner');
+  indicator.setAttribute('aria-hidden', 'true');
+  status.dataset.kind = 'info';
+  status.replaceChildren(indicator, node('span', message));
+  content.setAttribute('aria-busy', 'true');
+  if (skeleton) {
+    const blocks = node('div', undefined, 'skeleton');
+    blocks.setAttribute('aria-hidden', 'true');
+    blocks.append(node('span'), node('span'), node('span'));
+    content.replaceChildren(blocks);
+  }
+}
+function showFeedback(message, error = false) {
+  announce(message, error);
+  feedback.dataset.kind = error ? 'error' : 'info';
+  get('.feedback-mark').textContent = error ? '!' : '✓';
+  get('#feedback-title').textContent = error ? 'Perhatian' : 'Status tindakan';
+  get('#feedback-message').textContent = message;
+  if (!feedback.open) feedback.showModal();
+}
+function dashboardStats() {
+  const values = {
+    participant: [['Program tersedia', dashboard.programs.length],
+      ['Pendaftaran saya', dashboard.registrations.length],
+      ['Bayaran simulasi selesai', dashboard.registrations.filter(row => row.simulatedAt).length]],
+    staff: [['Program di bawah seliaan', dashboard.staffPrograms.length]],
+    admin: [['Jumlah program', dashboard.programs.length],
+      ['Pendaftaran dibuka', dashboard.programs.filter(event => event.open).length],
+      ['Catatan audit terkini', dashboard.audit.length]]
+  };
+  const stats = node('dl', undefined, 'stats');
+  for (const [label, value] of values[active]) {
+    const tile = node('div');
+    const number = node('span', countFormat.format(value), 'stat-number');
+    number.setAttribute('aria-hidden', 'true');
+    const detail = node('dd');
+    detail.append(number, node('span', countFormat.format(value), 'sr-only'));
+    tile.append(node('dt', label), detail);
+    stats.append(tile);
+    if (reducedMotion.matches || value === 0) continue;
+    const start = performance.now();
+    number.textContent = '0';
+    function roll(now) {
+      if (!number.isConnected) return;
+      const progress = Math.min(1, (now - start) / 560);
+      number.textContent = countFormat.format(Math.round(value * (1 - (1 - progress) ** 3)));
+      if (progress < 1) requestAnimationFrame(roll);
+    }
+    requestAnimationFrame(roll);
+  }
+  return stats;
 }
 function button(text, handler, className) {
   const control = node('button',text,className);
@@ -66,12 +123,16 @@ async function api(input) {
   if (!config) {
     return EventHub.execute(demo,actor,input,{environment:'staging',now:new Date().toISOString(),id:newId});
   }
+  return server(input, credential);
+}
+async function server(input, token) {
   const response = await fetch(config.endpoint,{
     method:'POST', credentials:'omit', redirect:'follow',
-    headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token:credential,input})
+    headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token,input})
   });
   if (!response.ok) throw new Error('Staging tidak dapat dihubungi.');
   const payload = await response.json();
+  if (payload.sessionExpired) endSession();
   if (!payload.ok) throw new Error(payload.error);
   return payload.result;
 }
@@ -81,17 +142,29 @@ async function run(input, message) {
   busy = true;
   portals.inert = true;
   content.inert = true;
-  announce('Sedang memproses…');
+  const switcher = identity.querySelector('select');
+  if (switcher) switcher.disabled = true;
+  loading(input ? 'Sedang memproses…' : 'Memuatkan portal…', !input);
   try {
     const result = input ? await api(input) : {};
     if (session !== generation) return;
     dashboard = await api({action:'dashboard'});
     if (session !== generation) return;
     render();
-    announce(typeof message === 'function' ? message(result) : message || '');
+    armIdleTimer();
+    if (message) showFeedback(typeof message === 'function' ? message(result) : message);
+    else announce('');
   } catch (error) {
-    if (session === generation) announce(error.message,true);
+    if (session === generation) {
+      if (input) showFeedback(error.message, true);
+      else {
+        content.replaceChildren(button('Cuba lagi', () => run(null), 'soft'));
+        announce(error.message, true);
+      }
+    }
   } finally {
+    if (switcher) switcher.disabled = false;
+    content.setAttribute('aria-busy', 'false');
     busy = false;
     portals.inert = false;
     content.inert = false;
@@ -103,7 +176,9 @@ function stopCamera() {
 }
 function showDocument(title, event, row, fields, qr) {
   const body = get('#document-body');
-  body.replaceChildren(node('p','SL EVENTHUB · DOKUMEN SIMULASI','tag'),node('h2',title),
+  const heading = node('h2', title);
+  heading.id = 'document-title';
+  body.replaceChildren(node('p','SL EVENTHUB · DOKUMEN SIMULASI','tag'),heading,
     node('p',event.name + ' · ' + event.date),node('p',row.name));
   for (const field of fields) body.append(node('p',field));
   if (qr) {
@@ -123,29 +198,33 @@ function showDocument(title, event, row, fields, qr) {
 }
 function participantView(list) {
   for (const event of dashboard.programs) {
-    const row = dashboard.registrations.find(item => item.program === event.id);
-    const box = card(event.name,event.date + ' · ' + money(event.fee));
+    const rows = dashboard.registrations.filter(item => item.program === event.id);
+    const box = card(event.name, event.date + ' · ' + money(event.fee));
     list.append(box);
-    if (!row) {
-      if (event.open) box.append(form([['name','Nama peserta ujian','text']], 'Daftar', values =>
-        run({action:'register',program:event.id,...values},'Pendaftaran ujian diterima.')));
-      else box.append(node('p','Pendaftaran ditutup.'));
-      continue;
+    if (event.open) {
+      const dependant = rows.length ? newId() : undefined;
+      box.append(form([['name', rows.length ? 'Nama peserta tanggungan' : 'Nama peserta simulasi', 'text']],
+        rows.length ? 'Daftar tanggungan' : 'Daftar', values =>
+          run({action:'register',program:event.id,dependant,...values},'Pendaftaran simulasi diterima.')));
+    } else if (!rows.length) {
+      box.append(node('p','Pendaftaran ditutup.'));
     }
-    box.append(node('p',row.name + ' · ' + (row.simulatedAt ? 'Simulasi berjaya' : 'Menunggu simulasi')));
-    const actions = node('div',undefined,'actions');
-    box.append(actions);
-    if (!row.simulatedAt) {
-      for (const [outcome,label] of [['success','Simulasi berjaya'],['failure','Simulasi gagal']]) {
-        actions.append(button(label, () => run({action:'simulate',program:event.id,id:row.id,outcome},
-          result => result.registration.simulatedAt ? 'Bayaran simulasi direkodkan.' : 'Percubaan simulasi gagal direkodkan.'),
-          outcome === 'failure' ? 'soft' : ''));
+    for (const row of rows) {
+      box.append(node('p',row.name + ' · ' + (row.simulatedAt ? 'Simulasi berjaya' : 'Menunggu simulasi')));
+      const actions = node('div',undefined,'actions');
+      box.append(actions);
+      if (!row.simulatedAt) {
+        for (const [outcome,label] of [['success','Simulasi berjaya'],['failure','Simulasi gagal']]) {
+          actions.append(button(label, () => run({action:'simulate',program:event.id,id:row.id,outcome},
+            result => result.registration.simulatedAt ? 'Bayaran simulasi direkodkan.' : 'Percubaan simulasi gagal direkodkan.'),
+            outcome === 'failure' ? 'soft' : ''));
+        }
+        continue;
       }
-      continue;
+      actions.append(button('eResit',() => showDocument('eResit simulasi',event,row,[row.receipt,money(row.fee),row.simulatedAt])),
+        button('Tiket QR',() => showDocument('Tiket check-in',event,row,[],row.qr)));
+      if (row.certificate) actions.append(button('eSijil',() => showDocument('Sijil penyertaan',event,row,[row.certificate])));
     }
-    actions.append(button('eResit',() => showDocument('eResit simulasi',event,row,[row.receipt,money(row.fee),row.simulatedAt])),
-      button('Tiket QR',() => showDocument('Tiket check-in',event,row,[],row.qr)));
-    if (row.certificate) actions.append(button('eSijil',() => showDocument('Sijil penyertaan',event,row,[row.certificate])));
   }
 }
 async function scan(box, video, onScan) {
@@ -226,13 +305,13 @@ function render() {
   stopCamera();
   portals.hidden = false;
   for (const item of portals.querySelectorAll('button')) {
-    item.hidden = (item.dataset.portal === 'admin' && !dashboard.admin) ||
+    item.hidden = (config && dashboard.admin && item.dataset.portal === 'participant') || (item.dataset.portal === 'admin' && !dashboard.admin) ||
       (item.dataset.portal === 'staff' && !dashboard.staffPrograms.length);
     item.setAttribute('aria-current',String(item.dataset.portal === active));
   }
   const list = node('div',undefined,'cards');
-  content.replaceChildren(list);
-  if (config) content.prepend(node('p','ID akaun untuk urusetia: ' + dashboard.subject,'muted'));
+  content.replaceChildren(dashboardStats(), list);
+  if (config && !dashboard.admin && dashboard.subject) content.prepend(node('p','ID akaun untuk urusetia: ' + dashboard.subject,'muted'));
   ({participant:participantView,staff:staffView,admin:adminView})[active](list);
   if (!list.children.length) list.append(node('p','Tiada program tersedia.'));
 }
@@ -243,11 +322,12 @@ portals.addEventListener('click', event => {
     render();
   }
 });
+get('#feedback-close').addEventListener('click', () => feedback.close());
 get('#close').addEventListener('click',() => modal.close());
 get('#print').addEventListener('click',() => window.print());
 window.addEventListener('pagehide',stopCamera);
 function startDemo() {
-  get('#environment').textContent = 'DEMO STAGING · DATA SINTETIK';
+  get('#environment').textContent = 'DEMO · DATA SINTETIK';
   const switcher = node('select');
   switcher.setAttribute('aria-label','Akaun demo');
   for (const [id,label] of [['participant','Peserta demo'],['staff','Urusetia demo'],['admin','Master Admin demo']]) {
@@ -265,35 +345,138 @@ function startDemo() {
   switcher.addEventListener('change',select);
   select();
 }
+function armIdleTimer() {
+  clearTimeout(idleTimer);
+  if (credential) idleTimer = setTimeout(() => endSession(true), idleMs);
+}
+
+function endSession(expired = false) {
+  generation++;
+  clearTimeout(idleTimer);
+  stopCamera();
+  credential = undefined;
+  dashboard = undefined;
+  portals.hidden = true;
+  if (modal.open) modal.close();
+  if (feedback.open) feedback.close();
+  content.setAttribute('aria-busy','false');
+  renderLogin();
+  announce(expired ? 'Sesi tamat. Sila log masuk semula.' : '');
+}
+
+function enterSession(result) {
+  credential = result.token;
+  idleMs = result.idleMs;
+  active = loginPortal === 'admin' ? 'admin' : 'participant';
+  identity.replaceChildren(button('Log keluar', () => {
+    const token = credential;
+    endSession();
+    server({action:'logout'},token).catch(() => {});
+  },'soft'));
+  armIdleTimer();
+  return run(null);
+}
+
+function renderLogin() {
+  identity.replaceChildren();
+  const panel = card(loginPortal === 'admin' ? 'Log masuk Admin' : 'Log masuk Peserta');
+  panel.classList.add('login-panel');
+  content.replaceChildren(panel);
+  const actions = node('div',undefined,'actions');
+  const switchPortal = button(loginPortal === 'admin' ? 'Portal Peserta' : 'Portal Admin', () => {
+    loginPortal = loginPortal === 'admin' ? 'participant' : 'admin';
+    announce('');
+    renderLogin();
+  },'soft');
+  actions.append(switchPortal);
+  panel.append(actions);
+  const googleButton = node('div');
+  panel.append(googleButton);
+  if (window.google?.accounts?.id) {
+    google.accounts.id.renderButton(googleButton,{type:'standard',text:'signin_with',theme:'outline'});
+  } else {
+    googleButton.textContent = 'Google Sign-In belum tersedia.';
+  }
+
+  if (loginPortal === 'admin') return;
+  let email = '';
+  let resendAt = 0;
+  let expiresAt = 0;
+  const timer = node('p',undefined,'otp-timer');
+  const otp = form([['code','Kod OTP 6 digit','text']], 'Sahkan OTP', values =>
+    submitAuth({action:'verifyOtp',portal:'participant',email,code:values.code},enterSession));
+  const field = otp.elements.code;
+  field.maxLength = 6;
+  field.pattern = '[0-9]{6}';
+  field.inputMode = 'numeric';
+  field.autocomplete = 'one-time-code';
+  otp.hidden = true;
+  const request = form([['email','E-mel peserta','email']], 'Hantar OTP', values =>
+    submitAuth({action:'requestOtp',portal:'participant',email:values.email}, result => {
+      email = values.email;
+      otp.hidden = false;
+      field.value = '';
+      resendAt = Date.now() + result.resendIn * 1000;
+      expiresAt = Date.now() + result.expiresIn * 1000;
+      request.elements.email.readOnly = true;
+      tick();
+      showFeedback('Kod dihantar. Semak peti masuk e-mel anda.');
+    }));
+  const resend = request.querySelector('button');
+  const verify = otp.querySelector('button');
+  function tick() {
+    if (!panel.isConnected || !expiresAt) return;
+    const now = Date.now();
+    const left = Math.max(0,Math.ceil((expiresAt - now) / 1000));
+    const cooldown = Math.max(0,Math.ceil((resendAt - now) / 1000));
+    timer.textContent = left ? 'Kod tamat dalam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2,'0') : 'Kod sudah tamat.';
+    resend.disabled = cooldown > 0;
+    resend.textContent = cooldown ? 'Hantar semula (' + cooldown + 's)' : 'Hantar semula OTP';
+    verify.disabled = left === 0;
+    clearTimeout(tick.timeout);
+    if (left || cooldown) tick.timeout = setTimeout(tick,250);
+  }
+  panel.append(request,timer,otp);
+}
+
+async function submitAuth(input, onSuccess, token) {
+  if (busy || content.getAttribute('aria-busy') === 'true') return;
+  content.inert = true;
+  loading('Mengesahkan identiti…');
+  try {
+    const result = await server(input,token);
+    content.inert = false;
+    content.setAttribute('aria-busy','false');
+    announce('');
+    await onSuccess(result);
+  } catch (error) {
+    showFeedback(error.message,true);
+  } finally {
+    content.inert = false;
+    content.setAttribute('aria-busy','false');
+  }
+}
+
 function startGoogle() {
   const loader = node('script');
   loader.src = 'https://accounts.google.com/gsi/client';
   loader.onload = () => {
     google.accounts.id.initialize({client_id:config.clientId,callback:response => {
-      credential = response.credential;
-      active = 'participant';
-      const signOut = button('Log keluar',() => {
-        generation++;
-        stopCamera();
-        credential = undefined;
-        dashboard = undefined;
-        portals.hidden = true;
-        content.replaceChildren();
-        announce('');
-        identity.replaceChildren(signIn);
-        google.accounts.id.disableAutoSelect();
-      },'soft');
-      identity.replaceChildren(signOut);
-      run(null);
+      submitAuth({action:'googleLogin',portal:loginPortal},enterSession,response.credential);
     },auto_select:false});
-    const signIn = node('div');
-    google.accounts.id.renderButton(signIn,{type:'standard',text:'signin_with',theme:'outline'});
-    identity.replaceChildren(signIn);
+    renderLogin();
+    content.setAttribute('aria-busy','false');
+    announce('');
   };
-  loader.onerror = () => announce('Google Sign-In gagal dimuatkan.',true);
+  loader.onerror = () => {
+    renderLogin();
+    content.setAttribute('aria-busy','false');
+    announce('Google Sign-In gagal dimuatkan.',true);
+  };
   document.head.append(loader);
 }
 async function init() {
+  loading('Memuatkan portal…');
   try {
     const response = await fetch('./staging-config.json',{cache:'no-store'});
     if (response.ok) {
@@ -305,7 +488,9 @@ async function init() {
       throw new Error('Konfigurasi staging tidak dapat dimuatkan.');
     }
   } catch (error) {
-    announce(error.message,true);
+    content.replaceChildren(button('Cuba lagi', () => window.location.reload(), 'soft'));
+    content.setAttribute('aria-busy', 'false');
+    announce(error.message, true);
     return;
   }
   if (config) startGoogle();

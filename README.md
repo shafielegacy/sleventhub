@@ -22,3 +22,9 @@ Buka `http://localhost:8080/`. Pilih Peserta demo, daftar dan simulasikan bayara
 - [Decision Log](docs/DECISION_LOG.md)
 - [Security Policy](SECURITY.md)
 - [Panduan contributor](AGENTS.md)
+
+## Akses portal
+
+Peserta menggunakan Google Sign-In atau OTP e-mel. Akaun peserta yang sama boleh mendaftar untuk diri sendiri dan tanggungan. Admin menggunakan Google Sign-In melalui portal berasingan. Backend menghadkan admin kepada akaun rasmi yang dipinkan dengan Google Subject ID. Akses urusetia diberikan mengikut program melalui identiti Google.
+
+Semua rekod semasa ialah simulasi. Sumber rasmi digunakan sepanjang pembangunan dan aliran bank menunggu kelulusan Maybank. Rujuk runbook untuk konfigurasi, backup dan rollback.

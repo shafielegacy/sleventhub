@@ -1,18 +1,27 @@
-# Setup dan verifikasi staging
+# Operasi SL EventHub
 
-1. Guna folder Drive dan Sheet baharu khusus projek. Namakan tab `State` dan set `A1` kepada `SL_EVENTHUB_STAGING_V1`. Kosongkan `A2:J2` pada setup pertama sahaja. Semak sharing Sheet.
-2. Jalankan `npm run bundle:gas`. Pasang `dist/gas/Code.gs` dan `appsscript.json` dalam projek Apps Script khusus staging.
-3. Dalam Google Cloud khusus staging, setup Google Auth Platform dan Web OAuth Client. Masukkan origin Pages `https://shafielegacy.github.io` dan guna akaun ujian yang dibenarkan. Frontend menggunakan Google Identity Services dan hanya memerlukan public client ID. Client secret tidak digunakan.
-4. Dalam Script Properties, set `ENVIRONMENT=staging`, `STAGING_SHEET_ID`, `GOOGLE_CLIENT_ID` dan `MASTER_ADMIN_SUB` (subjek Google pemilik). Subjek sendiri ditunjukkan dalam portal selepas log masuk. Jangan letak nilai konfigurasi peribadi dalam git. Deploy versi staging sebagai pemilik dengan akses web app yang membolehkan permintaan Pages kepada endpoint dan pengesahan ID token di backend. Sahkan `GET` pulangkan health check staging.
-5. Pada Settings → Pages, guna GitHub Actions. Workflow deploy dari development sahaja. Tanpa kedua-dua variables, Pages menyediakan demo dalam memori. Untuk sambungan backend sebenar staging, set repository variables `STAGING_GAS_ENDPOINT` dan `STAGING_GOOGLE_CLIENT_ID` dan jalankan workflow pada development.
-6. Smoke test menggunakan nama sintetik. Daftar, uji bayaran gagal dan berjaya, baca eResit, gunakan tiket pada Urusetia, uji QR replay dan semak eSijil. Uji dengan dua akaun Google untuk peranan dan akses silang. Semak Sheet selepas refresh dan audit daripada Master Admin. Uji login, expiry token, kamera QR pada peranti Chrome yang menyokong BarcodeDetector, fallback kod manual dan kemas kini PWA.
-7. Dalam insiden staging, hentikan web deployment atau workflow mengikut komponen yang terjejas. Simpan snapshot untuk diagnosis secara peribadi.
+| Sumber | Nama rasmi |
+| --- | --- |
+| GitHub | `shafielegacy/sleventhub` |
+| Drive | SL EventHub |
+| Google Sheets | SL EventHub Database |
+| Apps Script | SL EventHub Backend |
+| Google OAuth | SL EventHub |
+| Portal | [GitHub Pages](https://shafielegacy.github.io/sleventhub/) |
 
-Ketiadaan konfigurasi backend menyediakan demo memori yang jelas berlabel. Konfigurasi separa menghentikan workflow. Google Sheets ialah stor data staging bersepadu. Drive menyimpan sumber projek. Portal menghasilkan eResit/eSijil cetak HTML yang boleh disimpan sebagai PDF oleh pengguna.
+Guna sumber sedia ada. Nama paparan boleh dikemas kini sambil mengekalkan ID. Branch `development`, nama variables sedia ada dan penanda `SL_EVENTHUB_STAGING_V1` ialah kontrak dalaman. Kekalkan nilai `State!A1` dan snapshot `State!A2:J2`.
 
-## Keputusan pengesahan demo awal
+## Sambungkan portal
 
-- GitHub Pages development memaparkan label DEMO STAGING dan aliran hanya dalam memori.
-- Chrome, 16 Disember 2026. Pendaftaran sintetik, mock gagal dan berjaya, eResit RM70, tiket QR, check-in melalui kod, penolakan check-in berulang, eSijil dan jejak audit Master Admin disahkan.
-- Enam ujian domain lulus. Decoder ZXing berasingan membaca QR ujian dan memadankan token. Imbasan menggunakan kamera peranti sebenar masih dalam skop UAT.
-- Google Sign-In dan mutasi Sheets menggunakan akaun ujian ialah pengesahan berasingan untuk staging tersambung.
+1. Semak akses editor folder dan Sheet. Simpan backup tab `State` secara peribadi di folder rasmi dan catat versi deployment sebelum mengubah backend. Backup mengandungi metadata autentikasi.
+2. Jalankan `npm test` dan `npm run bundle:gas`. Pasang `dist/gas/Code.gs` serta `appsscript.json` pada SL EventHub Backend. Sahkan dan benarkan skop Sheets, panggilan Google dan penghantaran e-mel OTP.
+3. Gunakan klien Web OAuth projek sedia ada dengan origin `https://shafielegacy.github.io`. Kekalkan audience Google dalam mod Testing sepanjang pembangunan. Klien menggunakan ID awam dengan Google Identity Services dan aliran popup.
+4. Set Script Properties `ENVIRONMENT=staging`, `STAGING_SHEET_ID`, `GOOGLE_CLIENT_ID` dan `AUTH_HMAC_KEY` (32 bait rawak daripada CSPRNG, sebagai 64 aksara heksadesimal). Simpan kunci secara peribadi. Ia menentukan ID pemilik, jadi putaran kunci memerlukan migrasi pemilik. Log masuk sebagai peserta dengan akaun rasmi dan salin Google Subject ID daripada paparan akaun sendiri ke `MASTER_ADMIN_SUB`. Portal Admin kekal terkunci sebelum pin itu diset. Sahkan akaun rasmi boleh masuk dan akaun kedua ditolak.
+5. Terbitkan versi web app pada deployment SL EventHub yang sama jika sudah ada. Pages memerlukan endpoint boleh dicapai tanpa sesi Google Apps Script dan mengesahkan setiap tindakan melalui backend. Sahkan health check mengembalikan `mode: simulation`. Set kedua-dua repository variables `STAGING_GAS_ENDPOINT` dan `STAGING_GOOGLE_CLIENT_ID` bersama. Tanpa kedua-duanya Pages memaparkan demo sintetik dalam memori.
+6. Buat semakan terus di Pages menggunakan akaun ujian dan nama sintetik. Semak Google Peserta, OTP, Google Admin, daftar tanggungan, bayaran simulasi, resit SIM, dan check-in. Akses kamera pada peranti sebenar ialah semakan berasingan.
+
+## Backup dan rollback
+
+GitHub menyimpan sejarah kod. Rollback Pages melalui revert commit pada `development`. Rollback backend melalui versi deployment terdahulu bersama konfigurasi padanan. Versi sebelum v0.2.0 menggunakan subjek Google sebagai pemilik. Pulihkan snapshot yang sepadan jika kembali ke versi tersebut dan semak mutasi selepas waktu backup sebelum restore. Hentikan konfigurasi sambungan Pages jika perlu mengasingkan portal daripada backend. Simpan semua backup peribadi. Snapshot semasa dan backup mengandungi data simulasi sahaja.
+
+Aliran demo awal disahkan pada 16 Disember 2026 melalui pendaftaran sintetik, kedua-dua keputusan bayaran simulasi, eResit, tiket QR, penolakan check-in berulang, eSijil dan audit. Ujian API yang menyentuh Google, e-mel dan Sheets memerlukan konfigurasi sambungan di atas.

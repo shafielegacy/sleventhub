@@ -12,7 +12,7 @@ const EventHub = (() => {
   };
   const admin = actor => { if (!actor.admin) reject('Akses Master Admin diperlukan.'); };
   const allowed = (state, actor, program) => actor.admin ||
-    state.staff.some(item => item.subject === actor.sub && item.program === program);
+    state.staff.some(item => item.subject === (actor.googleSub || actor.sub) && item.program === program);
   const find = (items, predicate) => items.find(predicate) || reject('Rekod tidak ditemui.');
   const summary = ({id, name, program, fee, simulatedAt, receipt, attendedAt, certificate, qr}) =>
     ({id, name, program, fee, simulatedAt, receipt, attendedAt, certificate, qr});
@@ -34,7 +34,7 @@ const EventHub = (() => {
         state.registrations.some(row => row.owner === actor.sub && row.program === item.id)),
       registrations:state.registrations.filter(row => row.owner === actor.sub).map(summary),
       staffPrograms:state.programs.filter(item => allowed(state, actor, item.id)).map(item => item.id),
-      admin:actor.admin, subject:actor.sub,
+      admin:actor.admin, subject:actor.googleSub || '',
       audit:actor.admin ? state.audit.slice(-50).reverse().map(({time,event,program,record}) => ({time,event,program,record})) : []
     };
     if (action === 'createProgram') {
@@ -70,10 +70,12 @@ const EventHub = (() => {
       return {changed:true};
     }
     if (action === 'register') {
-      const existing = state.registrations.find(row => row.owner === actor.sub && row.program === program);
+      const dependant = input.dependant;
+      if (dependant !== undefined && !/^[a-f0-9]{24}$/.test(dependant)) reject('ID tanggungan tidak sah.');
+      const existing = state.registrations.find(row => row.owner === actor.sub && row.program === program && row.dependant === dependant);
       if (existing) return {registration:summary(existing)};
       if (!event.open) reject('Pendaftaran ditutup.');
-      const row = {id:id(), owner:actor.sub, program, name:clean(input.name,120), fee:event.fee};
+      const row = {id:id(), owner:actor.sub, program, dependant, name:clean(input.name,120), fee:event.fee};
       state.registrations.push(row);
       audit(action,program,row.id);
       return {changed:true, registration:summary(row)};
