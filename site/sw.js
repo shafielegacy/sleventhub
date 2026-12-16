@@ -1,0 +1,15 @@
+const version = 'sl-eventhub-staging-0.1.0';
+const shell = ['./','./index.html','./style.css','./app.js','./qr.js','./engine.js','./manifest.webmanifest','./icon.svg'];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key.startsWith('sl-eventhub-staging-') && key !== version)
+    .map(key => caches.delete(key)))));
+});
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || !shell.some(path => new URL(path,self.registration.scope).href === url.href)) return;
+  event.respondWith(fetch(event.request).catch(() => caches.open(version).then(cache => cache.match(event.request))));
+});

@@ -1,0 +1,5 @@
+.clasp.json
+.env*
+site/staging-config.json
+node_modules/
+dist/

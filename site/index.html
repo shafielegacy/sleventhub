@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123d31">
+<meta name="referrer" content="no-referrer">
+<title>SL EventHub · Staging</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script src="engine.js" defer></script>
+<script src="qr.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="shell masthead">
+  <a class="brand" href="./">SL <span>EventHub</span></a>
+  <span id="environment" class="tag">STAGING · SIMULASI</span>
+</header>
+<main class="shell">
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">SYAFIE LEGACY</p>
+      <h1>Legasi Akhir<br><em>2027</em></h1>
+      <p class="details"><span>23 Januari 2027</span><span>RM70</span></p>
+    </div>
+    <div class="sculpture" aria-hidden="true"><div class="emblem">SL</div><div class="base"></div></div>
+  </section>
+  <section class="workspace">
+    <div class="section-head">
+      <h2>Portal program</h2>
+      <div id="identity"></div>
+    </div>
+    <nav id="portals" aria-label="Portal" hidden>
+      <button type="button" data-portal="participant">Peserta</button>
+      <button type="button" data-portal="staff">Urusetia</button>
+      <button type="button" data-portal="admin">Master Admin</button>
+    </nav>
+    <p id="status" role="status" data-kind="info"></p>
+    <div id="content"></div>
+  </section>
+</main>
+<footer class="shell">SL EventHub <span>·</span> Syafie Legacy</footer>
+<dialog id="document">
+  <div id="document-body"></div>
+  <div class="actions"><button id="print" type="button">Cetak / Simpan PDF</button><button id="close" type="button" class="soft">Tutup</button></div>
+</dialog>
+</body>
+</html>
