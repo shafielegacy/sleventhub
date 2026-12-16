@@ -1,4 +1,4 @@
-name: SL EventHub staging
+name: SL EventHub
 on:
   push:
     branches: [development]
@@ -43,9 +43,8 @@ jobs:
           const fs = require('node:fs');
           const endpoint = process.env.STAGING_GAS_ENDPOINT;
           const clientId = process.env.STAGING_GOOGLE_CLIENT_ID;
-          if (!endpoint && !clientId) process.exit(0);
           if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint) ||
-              !/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw new Error('Invalid staging configuration');
+              !/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw new Error('Invalid SL EventHub configuration');
           fs.writeFileSync('site/staging-config.json',JSON.stringify({endpoint,clientId}));
           JS
       - uses: actions/upload-pages-artifact@v3

@@ -8,13 +8,7 @@ const modal = get('#document');
 const feedback = get('#feedback');
 const countFormat = new Intl.NumberFormat('ms-MY');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const participant = {sub:'demo-participant',admin:false};
-const demoAccounts = {
-  participant, staff:{sub:'demo-staff',admin:false}, admin:{sub:'demo-admin',admin:true}
-};
-let demo = EventHub.initial();
-demo.staff.push({subject:'demo-staff',program:'legasi-akhir-2027'});
-let config, credential, actor, active = 'participant', dashboard, busy = false, stream;
+let config, credential, active = 'participant', dashboard, busy = false, stream;
 let generation = 0;
 let idleTimer, idleMs, loginPortal = 'participant';
 
@@ -120,9 +114,6 @@ function newId() {
   return crypto.randomUUID().replaceAll('-','').slice(0,24);
 }
 async function api(input) {
-  if (!config) {
-    return EventHub.execute(demo,actor,input,{environment:'staging',now:new Date().toISOString(),id:newId});
-  }
   return server(input, credential);
 }
 async function server(input, token) {
@@ -130,7 +121,7 @@ async function server(input, token) {
     method:'POST', credentials:'omit', redirect:'follow',
     headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token,input})
   });
-  if (!response.ok) throw new Error('Staging tidak dapat dihubungi.');
+  if (!response.ok) throw new Error('SL EventHub tidak dapat dihubungi.');
   const payload = await response.json();
   if (payload.sessionExpired) endSession();
   if (!payload.ok) throw new Error(payload.error);
@@ -142,8 +133,6 @@ async function run(input, message) {
   busy = true;
   portals.inert = true;
   content.inert = true;
-  const switcher = identity.querySelector('select');
-  if (switcher) switcher.disabled = true;
   loading(input ? 'Sedang memproses…' : 'Memuatkan portal…', !input);
   try {
     const result = input ? await api(input) : {};
@@ -163,7 +152,6 @@ async function run(input, message) {
       }
     }
   } finally {
-    if (switcher) switcher.disabled = false;
     content.setAttribute('aria-busy', 'false');
     busy = false;
     portals.inert = false;
@@ -287,7 +275,7 @@ function adminView(list) {
     const box = card(event.name,event.date + ' · ' + money(event.fee));
     box.append(button(event.open ? 'Tutup pendaftaran' : 'Buka pendaftaran', () =>
       run({action:'setOpen',program:event.id,open:!event.open},'Status pendaftaran dikemas kini.')));
-    const accessFields = [['subject','ID akaun urusetia','text',config ? '' : 'demo-staff']];
+    const accessFields = [['subject','ID akaun urusetia','text','']];
     for (const grant of [true,false]) {
       box.append(form(accessFields,grant ? 'Berikan akses' : 'Tarik akses', values =>
         run({action:'setStaff',program:event.id,grant,...values},'Akses urusetia dikemas kini.')));
@@ -305,13 +293,13 @@ function render() {
   stopCamera();
   portals.hidden = false;
   for (const item of portals.querySelectorAll('button')) {
-    item.hidden = (config && dashboard.admin && item.dataset.portal === 'participant') || (item.dataset.portal === 'admin' && !dashboard.admin) ||
+    item.hidden = (dashboard.admin && item.dataset.portal === 'participant') || (item.dataset.portal === 'admin' && !dashboard.admin) ||
       (item.dataset.portal === 'staff' && !dashboard.staffPrograms.length);
     item.setAttribute('aria-current',String(item.dataset.portal === active));
   }
   const list = node('div',undefined,'cards');
   content.replaceChildren(dashboardStats(), list);
-  if (config && !dashboard.admin && dashboard.subject) content.prepend(node('p','ID akaun untuk urusetia: ' + dashboard.subject,'muted'));
+  if (!dashboard.admin && dashboard.subject) content.prepend(node('p','ID akaun untuk urusetia: ' + dashboard.subject,'muted'));
   ({participant:participantView,staff:staffView,admin:adminView})[active](list);
   if (!list.children.length) list.append(node('p','Tiada program tersedia.'));
 }
@@ -326,25 +314,6 @@ get('#feedback-close').addEventListener('click', () => feedback.close());
 get('#close').addEventListener('click',() => modal.close());
 get('#print').addEventListener('click',() => window.print());
 window.addEventListener('pagehide',stopCamera);
-function startDemo() {
-  get('#environment').textContent = 'DEMO · DATA SINTETIK';
-  const switcher = node('select');
-  switcher.setAttribute('aria-label','Akaun demo');
-  for (const [id,label] of [['participant','Peserta demo'],['staff','Urusetia demo'],['admin','Master Admin demo']]) {
-    const option = node('option',label);
-    option.value = id;
-    switcher.append(option);
-  }
-  function select() {
-    actor = demoAccounts[switcher.value];
-    active = switcher.value;
-    if (active === 'staff' && !demo.staff.some(row => row.subject === actor.sub)) active = 'participant';
-    run(null);
-  }
-  identity.replaceChildren(switcher);
-  switcher.addEventListener('change',select);
-  select();
-}
 function armIdleTimer() {
   clearTimeout(idleTimer);
   if (credential) idleTimer = setTimeout(() => endSession(true), idleMs);
@@ -482,10 +451,10 @@ async function init() {
     if (response.ok) {
       const value = await response.json();
       if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(value.endpoint) ||
-          !/^[\w-]+\.apps\.googleusercontent\.com$/.test(value.clientId)) throw new Error('Konfigurasi staging tidak sah.');
+          !/^[\w-]+\.apps\.googleusercontent\.com$/.test(value.clientId)) throw new Error('Konfigurasi SL EventHub tidak sah.');
       config = value;
-    } else if (response.status !== 404) {
-      throw new Error('Konfigurasi staging tidak dapat dimuatkan.');
+    } else {
+      throw new Error('Konfigurasi SL EventHub tidak dapat dimuatkan.');
     }
   } catch (error) {
     content.replaceChildren(button('Cuba lagi', () => window.location.reload(), 'soft'));
@@ -493,8 +462,7 @@ async function init() {
     announce(error.message, true);
     return;
   }
-  if (config) startGoogle();
-  else startDemo();
+  startGoogle();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 init();
